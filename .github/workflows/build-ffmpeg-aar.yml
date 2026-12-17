@@ -47,7 +47,8 @@ jobs:
         run: |
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           ENABLED_DECODERS=(mp2 mp3 aac ac3 eac3 dca flac vorbis opus)
-          ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" "${ENABLED_DECODERS[@]}"
+          bash -e ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" "${ENABLED_DECODERS[@]}"
+          ls -laR ffmpeg/android-libs
 
       - name: Build FFmpeg JNI shared libraries (libffmpegJNI.so)
         run: |
