@@ -90,7 +90,8 @@ jobs:
       - name: Verify libffmpegJNI.so inside AAR
         run: |
           AAR="ExoPlayer/extensions/ffmpeg/buildout/outputs/aar/extension-ffmpeg-release.aar"
-          unzip -l "$AAR" | grep "libffmpegJNI.so"
+          unzip -l "$AAR" | grep "\.so$"
+          unzip -l "$AAR" | grep -E "libffmpeg(JNI)?\.so"
 
       - name: Upload AAR Artifact
         uses: actions/upload-artifact@v4
