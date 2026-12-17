@@ -14,11 +14,20 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install NDK r21e
+      - name: Setup isolated clean Android SDK & NDK r21e
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;21.4.7075529"
-          echo "NDK_PATH=$ANDROID_HOME/ndk/21.4.7075529" >> $GITHUB_ENV
+          CLEAN_SDK="$HOME/clean-android-sdk"
+          mkdir -p "$CLEAN_SDK"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$CLEAN_SDK" --licenses || true
+          "$SDKMANAGER" --sdk_root="$CLEAN_SDK" \
+            "platform-tools" \
+            "platforms;android-29" \
+            "build-tools;29.0.2" \
+            "build-tools;29.0.3" \
+            "ndk;21.4.7075529"
+          echo "CLEAN_SDK=$CLEAN_SDK" >> $GITHUB_ENV
+          echo "NDK_PATH=$CLEAN_SDK/ndk/21.4.7075529" >> $GITHUB_ENV
 
       - name: Clone ExoPlayer r2.11.8 & FFmpeg 4.2
         run: |
@@ -26,13 +35,13 @@ jobs:
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           git clone --depth 1 -b release/4.2 https://git.ffmpeg.org/ffmpeg.git ffmpeg
 
-      - name: Patch Gradle config (remove JCenter & bintray-release, pin NDK)
+      - name: Patch Gradle config (remove JCenter & bintray-release, pin clean SDK/NDK)
         run: |
           cd ExoPlayer
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle
           sed -i '/bintray-release/d' build.gradle
           echo "" > publish.gradle
-          echo "ndk.dir=$NDK_PATH" > local.properties
+          printf "sdk.dir=%s\nndk.dir=%s\n" "$CLEAN_SDK" "$NDK_PATH" > local.properties
 
       - name: Build FFmpeg native libraries
         run: |
@@ -47,6 +56,9 @@ jobs:
           java-version: '8'
 
       - name: Assemble extension-ffmpeg Release AAR
+        env:
+          ANDROID_HOME: ${{ env.CLEAN_SDK }}
+          ANDROID_SDK_ROOT: ${{ env.CLEAN_SDK }}
         run: |
           cd ExoPlayer
           chmod +x gradlew
