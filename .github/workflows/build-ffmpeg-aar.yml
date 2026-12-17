@@ -26,10 +26,13 @@ jobs:
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           git clone --depth 1 -b release/4.2 https://git.ffmpeg.org/ffmpeg.git ffmpeg
 
-      - name: Patch Gradle repos (replace deprecated jcenter)
+      - name: Patch Gradle config (remove JCenter & bintray-release, pin NDK)
         run: |
           cd ExoPlayer
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle
+          sed -i '/bintray-release/d' build.gradle
+          echo "" > publish.gradle
+          echo "ndk.dir=$NDK_PATH" > local.properties
 
       - name: Build FFmpeg native libraries
         run: |
