@@ -43,11 +43,16 @@ jobs:
           echo "" > publish.gradle
           printf "sdk.dir=%s\nndk.dir=%s\n" "$CLEAN_SDK" "$NDK_PATH" > local.properties
 
-      - name: Build FFmpeg native libraries
+      - name: Build FFmpeg static libraries
         run: |
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           ENABLED_DECODERS=(mp2 mp3 aac ac3 eac3 dca flac vorbis opus)
-          ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" 21 "${ENABLED_DECODERS[@]}"
+          ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" "${ENABLED_DECODERS[@]}"
+
+      - name: Build FFmpeg JNI shared libraries (libffmpegJNI.so)
+        run: |
+          cd ExoPlayer/extensions/ffmpeg/src/main/jni
+          "$NDK_PATH/ndk-build" APP_ABI="armeabi-v7a arm64-v8a x86 x86_64" -j4
 
       - name: Setup JDK 8 (for ExoPlayer 2.11.8 Gradle)
         uses: actions/setup-java@v4
@@ -63,6 +68,11 @@ jobs:
           cd ExoPlayer
           chmod +x gradlew
           ./gradlew :extension-ffmpeg:assembleRelease --no-daemon
+
+      - name: Verify libffmpegJNI.so inside AAR
+        run: |
+          AAR="ExoPlayer/extensions/ffmpeg/buildout/outputs/aar/extension-ffmpeg-release.aar"
+          unzip -l "$AAR" | grep "libffmpegJNI.so"
 
       - name: Upload AAR Artifact
         uses: actions/upload-artifact@v4
