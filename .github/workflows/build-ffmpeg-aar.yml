@@ -1,0 +1,50 @@
+name: Build ExoPlayer 2.11.8 extension-ffmpeg AAR
+
+on:
+  workflow_dispatch: # 手动触发
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Setup JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
+
+      - name: Install NDK r21e
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;21.4.7075529"
+          echo "NDK_PATH=$ANDROID_HOME/ndk/21.4.7075529" >> $GITHUB_ENV
+
+      - name: Clone ExoPlayer r2.11.8 & FFmpeg 4.2
+        run: |
+          git clone --depth 1 -b r2.11.8 https://github.com/google/ExoPlayer.git
+          cd ExoPlayer/extensions/ffmpeg/src/main/jni
+          git clone --depth 1 -b release/4.2 https://git.ffmpeg.org/ffmpeg.git ffmpeg
+
+      - name: Patch Gradle repos (replace deprecated jcenter)
+        run: |
+          cd ExoPlayer
+          sed -i 's/jcenter()/mavenCentral()/g' build.gradle
+
+      - name: Build FFmpeg native libraries
+        run: |
+          cd ExoPlayer/extensions/ffmpeg/src/main/jni
+          ENABLED_DECODERS=(mp2 mp3 aac ac3 eac3 dca flac vorbis opus)
+          ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" 21 "${ENABLED_DECODERS[@]}"
+
+      - name: Assemble extension-ffmpeg Release AAR
+        run: |
+          cd ExoPlayer
+          chmod +x gradlew
+          ./gradlew :extension-ffmpeg:assembleRelease --no-daemon
+
+      - name: Upload AAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-ffmpeg-2.11.8-release
+          path: ExoPlayer/extensions/ffmpeg/buildout/outputs/aar/extension-ffmpeg-release.aar
