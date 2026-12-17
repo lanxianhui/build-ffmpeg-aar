@@ -8,11 +8,11 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Setup JDK 8
+      - name: Setup JDK 17 (for Android sdkmanager)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '8'
+          java-version: '17'
 
       - name: Install NDK r21e
         run: |
@@ -36,6 +36,12 @@ jobs:
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           ENABLED_DECODERS=(mp2 mp3 aac ac3 eac3 dca flac vorbis opus)
           ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" 21 "${ENABLED_DECODERS[@]}"
+
+      - name: Setup JDK 8 (for ExoPlayer 2.11.8 Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
 
       - name: Assemble extension-ffmpeg Release AAR
         run: |
