@@ -48,6 +48,19 @@ jobs:
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           ENABLED_DECODERS=(mp2 mp3 aac ac3 eac3 dca flac vorbis opus)
           bash -e ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" "${ENABLED_DECODERS[@]}"
+          echo "=== Locate built libavcodec.so ==="
+          find "$GITHUB_WORKSPACE" -name "libavcodec.so"
+          if [ ! -d "ffmpeg/android-libs" ]; then
+            FOUND_DIR=$(find "$GITHUB_WORKSPACE/ExoPlayer/extensions/ffmpeg" -type d -name "android-libs" | head -n 1)
+            if [ -n "$FOUND_DIR" ]; then
+              echo "Copying $FOUND_DIR -> ffmpeg/android-libs"
+              cp -a "$FOUND_DIR" ffmpeg/android-libs
+            else
+              echo "=== build_ffmpeg.sh install paths ==="
+              grep -nE "libdir|prefix|android-libs|cd " build_ffmpeg.sh || true
+              exit 1
+            fi
+          fi
           ls -laR ffmpeg/android-libs
 
       - name: Build FFmpeg JNI shared libraries (libffmpegJNI.so)
