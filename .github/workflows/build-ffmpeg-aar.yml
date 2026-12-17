@@ -43,27 +43,22 @@ jobs:
           echo "" > publish.gradle
           printf "sdk.dir=%s\nndk.dir=%s\n" "$CLEAN_SDK" "$NDK_PATH" > local.properties
 
-      - name: Build FFmpeg static libraries
+      - name: Build FFmpeg libraries
         run: |
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           ENABLED_DECODERS=(mp2 mp3 aac ac3 eac3 dca flac vorbis opus)
           bash -e ./build_ffmpeg.sh "$(pwd)/.." "$NDK_PATH" "linux-x86_64" "${ENABLED_DECODERS[@]}"
-          echo "=== Locate built libavcodec.so ==="
-          find "$GITHUB_WORKSPACE" -name "libavcodec.so"
           if [ ! -d "ffmpeg/android-libs" ]; then
             FOUND_DIR=$(find "$GITHUB_WORKSPACE/ExoPlayer/extensions/ffmpeg" -type d -name "android-libs" | head -n 1)
             if [ -n "$FOUND_DIR" ]; then
-              echo "Copying $FOUND_DIR -> ffmpeg/android-libs"
               cp -a "$FOUND_DIR" ffmpeg/android-libs
             else
-              echo "=== build_ffmpeg.sh install paths ==="
-              grep -nE "libdir|prefix|android-libs|cd " build_ffmpeg.sh || true
+              echo "ERROR: android-libs not found"
               exit 1
             fi
           fi
-          ls -laR ffmpeg/android-libs
 
-      - name: Build FFmpeg JNI shared libraries (libffmpegJNI.so)
+      - name: Build FFmpeg JNI shared libraries (libffmpeg.so)
         run: |
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           if [ ! -f "ffmpeg/libavutil/avconfig.h" ]; then
@@ -78,16 +73,23 @@ jobs:
           fi
           "$NDK_PATH/ndk-build" APP_ABI="armeabi-v7a arm64-v8a x86 x86_64" -j4
 
+      - name: Setup JDK 8 (for ExoPlayer 2.11.8 Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
+
       - name: Assemble extension-ffmpeg Release AAR
         env:
           ANDROID_HOME: ${{ env.CLEAN_SDK }}
           ANDROID_SDK_ROOT: ${{ env.CLEAN_SDK }}
         run: |
+          java -version
           cd ExoPlayer
           chmod +x gradlew
-          ./gradlew :extension-ffmpeg:assembleRelease --no-daemon
+          ./gradlew :extension-ffmpeg:assembleRelease --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
 
-      - name: Verify libffmpegJNI.so inside AAR
+      - name: Verify native .so libraries inside AAR
         run: |
           AAR="ExoPlayer/extensions/ffmpeg/buildout/outputs/aar/extension-ffmpeg-release.aar"
           unzip -l "$AAR" | grep "\.so$"
