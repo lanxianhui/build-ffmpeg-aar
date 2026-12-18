@@ -35,7 +35,7 @@ jobs:
           cd ExoPlayer/extensions/ffmpeg/src/main/jni
           git clone --depth 1 -b release/4.2 https://git.ffmpeg.org/ffmpeg.git ffmpeg
 
-      - name: Patch Gradle config & fix AUDIO_MPEG_L2 -> mp2 mapping
+      - name: Patch Gradle config & fix AUDIO_MPEG_L2 mapping
         run: |
           cd ExoPlayer
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle
@@ -43,27 +43,17 @@ jobs:
           echo "" > publish.gradle
           printf "sdk.dir=%s\nndk.dir=%s\n" "$CLEAN_SDK" "$NDK_PATH" > local.properties
 
-          # 修复 ExoPlayer 2.11.8 将 audio/mpeg-L2 误映射为 mp3 导致 MP2 无声的问题
           python3 - <<'EOF'
+          import re
           path = "extensions/ffmpeg/src/main/java/com/google/android/exoplayer2/ext/ffmpeg/FfmpegLibrary.java"
           with open(path, "r", encoding="utf-8") as f:
               text = f.read()
-
-          old_block = """      case MimeTypes.AUDIO_MPEG:
-      case MimeTypes.AUDIO_MPEG_L1:
-      case MimeTypes.AUDIO_MPEG_L2:
-        return "mp3";"""
-
-          new_block = """      case MimeTypes.AUDIO_MPEG:
-        return "mp3";
-      case MimeTypes.AUDIO_MPEG_L1:
-      case MimeTypes.AUDIO_MPEG_L2:
-        return "mp2";"""
-
-          assert old_block in text, "Target AUDIO_MPEG_L2 block not found in FfmpegLibrary.java"
-          text = text.replace(old_block, new_block, 1)
+          pattern = r'case MimeTypes\.AUDIO_MPEG:\s+case MimeTypes\.AUDIO_MPEG_L1:\s+case MimeTypes\.AUDIO_MPEG_L2:\s+return "mp3";'
+          replacement = 'case MimeTypes.AUDIO_MPEG:\n        return "mp3";\n      case MimeTypes.AUDIO_MPEG_L1:\n      case MimeTypes.AUDIO_MPEG_L2:\n        return "mp2";'
+          new_text, count = re.subn(pattern, replacement, text, count=1)
+          assert count == 1, "Target AUDIO_MPEG_L2 block not found in FfmpegLibrary.java"
           with open(path, "w", encoding="utf-8") as f:
-              f.write(text)
+              f.write(new_text)
           print("Patched FfmpegLibrary.java: AUDIO_MPEG_L2 -> mp2")
           EOF
 
